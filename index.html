@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Línea de tiempo — Tarea: Modulo, actividad 1</title>
+<author>Tomás Medel</author>
+<meta name="description" content="Línea de tiempo interactiva con HTML/CSS/JS">
+<style>
+  :root{
+    --bg: #0b0c10;
+    --surface: #121318;
+    --card: #171923;
+    --fg: #e6e8ee;
+    --muted: #a9afc3;
+    --grid: #2a2f3d;
+    --accent-gen: #7dd3fc;   /* Generaciones */
+    --accent-red: #fca5a5;   /* Redes/Estándares */
+    --accent-sys: #c4b5fd;   /* Sistemas/OS */
+    --accent-web: #fbcfe8;   /* Web */
+    --accent-mob: #fde68a;   /* Móviles */
+    --accent-hw: #86efac;    /* Hardware */
+    --accent-sw: #f9a8d4;    /* Software */
+    --ring: rgba(255,255,255,.06);
+    --shadow: 0 10px 30px rgba(0,0,0,.35);
+    --radius: 16px;
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg: #f7f8fb; --surface:#ffffff; --card:#ffffff; --fg:#0f1220; --muted:#475072; --grid:#e7eaf3; --ring:rgba(20,24,40,.08);
+      --shadow: 0 10px 30px rgba(22,25,40,.1);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0; font:500 16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji","Segoe UI Emoji"; background:var(--bg); color:var(--fg);}
+  .wrap{max-width:1200px; margin:0 auto; padding:28px 20px 40px}
+  header{display:flex; flex-wrap:wrap; align-items:center; gap:14px; justify-content:space-between; margin-bottom:16px}
+  h1{font-weight:800; font-size: clamp(22px, 2.2vw, 30px); margin:0}
+  .toolbar{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+  .control{background:var(--surface); border:1px solid var(--grid); color:var(--fg); padding:10px 12px; border-radius:12px; box-shadow:var(--shadow);} 
+  .control fieldset{border:0; margin:0; padding:0; display:flex; gap:10px; flex-wrap:wrap}
+  .pill{display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; background:var(--card); border:1px solid var(--grid); cursor:pointer; user-select:none}
+  .pill input{accent-color: currentColor}
+  .legend{display:flex; gap:8px; flex-wrap:wrap}
+  .legend .key{display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; background:var(--card); border:1px solid var(--grid)}
+  .dot{width:10px; height:10px; border-radius:50%}
+  .search{min-width:240px}
+  .search input{all:unset; width:100%; padding:6px 8px}
+  .slider{display:flex; align-items:center; gap:10px}
+  .btn{cursor:pointer; padding:10px 12px; border-radius:12px; border:1px solid var(--grid); background:var(--card); color:var(--fg)}
+  .btn:hover{box-shadow:var(--shadow)}
+
+  .viewport{background:var(--surface); border:1px solid var(--grid); border-radius:var(--radius); padding:12px; box-shadow:var(--shadow)}
+  .timeline{position:relative; overflow-x:auto; overflow-y:hidden; white-space:nowrap; border-radius:12px;}
+  .axis{position:relative; height:320px; min-width:900px}
+  .axis .base{position:absolute; left:0; right:0; top:50%; height:2px; background:linear-gradient(90deg, transparent, var(--grid), transparent)}
+  .tick{position:absolute; bottom:50%; transform:translateY(50%); width:1px; background:var(--grid)}
+  .tick .lab{position:absolute; top:8px; transform:translateX(-50%); color:var(--muted); font-size:12px}
+  .guide{position:absolute; top:0; bottom:0; width:1px; background:linear-gradient(to bottom, transparent, var(--grid), transparent)}
+
+  .event{position:absolute; display:flex; flex-direction:column; align-items:center; gap:6px;}
+  .event .node{width:14px; height:14px; border-radius:999px; border:3px solid var(--ring); outline:2px solid transparent; box-shadow:var(--shadow); transition:.2s transform ease, .2s outline-color ease}
+  .event:hover .node, .event:focus-within .node{transform:scale(1.15); outline-color:currentColor}
+  .event .label{background:var(--card); border:1px solid var(--grid); padding:8px 10px; border-radius:10px; color:var(--fg); font-size:13px; box-shadow:var(--shadow); max-width:230px}
+  .event .label .year{font-weight:800; letter-spacing:.2px}
+  .event[aria-expanded="true"] .label{outline:2px solid currentColor}
+
+  .detail{margin-top:14px; padding:14px; border-radius:12px; background:var(--card); border:1px solid var(--grid); display:none}
+  .detail.show{display:block}
+  .detail h3{margin:0 0 6px 0; font-size:18px}
+  .detail .meta{color:var(--muted); font-size:13px; margin-bottom:8px}
+
+  [data-cat="Generaciones"]{color:var(--accent-gen)}
+  [data-cat="Redes"]{color:var(--accent-red)}
+  [data-cat="Sistemas"]{color:var(--accent-sys)}
+  [data-cat="Web"]{color:var(--accent-web)}
+  [data-cat="Móviles"]{color:var(--accent-mob)}
+  [data-cat="Hardware"]{color:var(--accent-hw)}
+  [data-cat="Software"]{color:var(--accent-sw)}
+
+  .sr{position:absolute; left:-9999px}
+  .muted{color:var(--muted)}
+  footer{margin-top:16px; color:var(--muted); font-size:13px}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Línea de tiempo — por Tomás Medel</h1>
+      <div class="toolbar">
+        <div class="control search" aria-label="Buscar evento">
+          <input id="q" type="text" placeholder="Buscar: año, título, categoría…" />
+        </div>
+        <div class="control slider" aria-label="Zoom de línea de tiempo">
+          <span class="muted">Zoom</span>
+          <input id="zoom" type="range" min="8" max="28" value="16" />
+        </div>
+        <button class="btn" id="export">Exportar PNG</button>
+      </div>
+    </header>
+
+    <div class="control" aria-label="Filtros de categoría" style="margin-bottom:10px">
+      <fieldset id="filters"></fieldset>
+    </div>
+
+    <div class="viewport">
+      <div class="timeline" id="timeline" role="region" aria-label="Línea de tiempo interactiva">
+        <div class="axis" id="axis">
+          <div class="base"></div>
+          <!-- ticks & events will be injected by JS -->
+        </div>
+      </div>
+      <div class="detail" id="detail" aria-live="polite"></div>
+    </div>
+
+    <footer>
+      Fuente: <em>Videos clase 1 y clase 2 de TICs.</em>
+    </footer>
+  </div>
+
+<script>
+  const EVENTS = [
+    {year:1940, title:'Inicio 1ª generación', subtitle:'tubos de vacío', cat:'Generaciones', slide:3},
+    {year:1956, title:'Inicio 2ª generación', subtitle:'transistores', cat:'Generaciones', slide:3},
+    {year:1964, title:'Inicio 3ª generación', subtitle:'circuitos integrados', cat:'Generaciones', slide:3},
+    {year:1971, title:'Inicio 4ª generación', subtitle:'microprocesadores', cat:'Generaciones', slide:3},
+
+    {year:1969, title:'ARPANET', subtitle:'primer enlace (21/11)', cat:'Redes', slide:5},
+    {year:1970, title:'TCP/IP', subtitle:'desarrollo', cat:'Redes', slide:5},
+    {year:1983, title:'TCP/IP', subtitle:'estándar ARPANET', cat:'Redes', slide:5},
+
+    {year:1969, title:'UNIX', subtitle:'inicio (Bell Labs)', cat:'Sistemas', slide:5},
+    {year:1989, title:'UNIX SVR4', subtitle:'unificación System V / BSD / Xenix', cat:'Sistemas', slide:5},
+
+    {year:1981, title:'IBM PC', subtitle:'introducción', cat:'Hardware', slide:5},
+    {year:1981, title:'Microsoft', subtitle:'mencionado', cat:'Software', slide:5},
+
+    {year:1989, title:'HTML + HTTP', subtitle:'inicio de la Web', cat:'Web', slide:6},
+
+    {year:1992, title:'IBM Simon', subtitle:'primer smartphone', cat:'Móviles', slide:6},
+    {year:2001, title:'Internet móvil', subtitle:'acceso', cat:'Móviles', slide:6},
+    {year:2009, title:'Android', subtitle:'surgimiento', cat:'Móviles', slide:6},
+    {year:2010, title:'AOSP', subtitle:'inicio', cat:'Móviles', slide:6},
+    {year:2017, title:'AOSP', subtitle:'fin', cat:'Móviles', slide:6}
+  ];
+
+  const CATS = [
+    {id:'Generaciones', color:'var(--accent-gen)'},
+    {id:'Redes', color:'var(--accent-red)'},
+    {id:'Sistemas', color:'var(--accent-sys)'},
+    {id:'Web', color:'var(--accent-web)'},
+    {id:'Móviles', color:'var(--accent-mob)'},
+    {id:'Hardware', color:'var(--accent-hw)'},
+    {id:'Software', color:'var(--accent-sw)'}
+  ];
+
+  const state = {
+    pxPerYear: 16,
+    minYear: 1940,
+    maxYear: 2022,
+    filters: new Set(CATS.map(c=>c.id)),
+    query: ''
+  };
+
+  const $ = (sel, el=document) => el.querySelector(sel);
+  const $$ = (sel, el=document) => Array.from(el.querySelectorAll(sel));
+
+  function yearToX(y){
+    return (y - state.minYear) * state.pxPerYear + 40;
+  }
+
+  function fitsFilter(ev){
+    if(!state.filters.has(ev.cat)) return false;
+    if(!state.query) return true;
+    const q = state.query.toLowerCase();
+    return [ev.year, ev.title, ev.subtitle||'', ev.cat].join(' ').toLowerCase().includes(q);
+  }
+
+  function renderTicks(axis){
+    $$('.tick', axis).forEach(t=>t.remove());
+    $$('.guide', axis).forEach(t=>t.remove());
+    for(let y = Math.ceil(state.minYear/10)*10; y <= state.maxYear; y+=10){
+      const x = yearToX(y);
+      const tick = document.createElement('div');
+      tick.className = 'tick'; tick.style.left = x+'px'; tick.style.height = '14px';
+      const lab = document.createElement('div'); lab.className = 'lab'; lab.textContent = y; tick.appendChild(lab);
+      axis.appendChild(tick);
+
+      const guide = document.createElement('div');
+      guide.className = 'guide'; guide.style.left = x+'px'; guide.style.opacity = .35; axis.appendChild(guide);
+    }
+  }
+
+  function renderEvents(axis){
+    $$('.event', axis).forEach(e=>e.remove());
+    const filtered = EVENTS.filter(fitsFilter).sort((a,b)=>a.year-b.year);
+
+    const lanes = [-80,-36, 8, 52, 96];
+    let i = 0;
+
+    filtered.forEach(ev=>{
+      const x = yearToX(ev.year);
+      const lane = lanes[i++ % lanes.length];
+      const wrap = document.createElement('div');
+      wrap.className = 'event';
+      wrap.dataset.cat = ev.cat;
+      wrap.setAttribute('tabindex','0');
+      wrap.setAttribute('role','button');
+      wrap.setAttribute('aria-label', `${ev.year}: ${ev.title}`);
+      wrap.style.left = (x-7)+'px'; 
+      wrap.style.top = `calc(50% + ${lane}px)`;
+
+      const node = document.createElement('div');
+      node.className = 'node';
+      node.style.background = getComputedStyle(document.documentElement).getPropertyValue(getCatColor(ev.cat)) || 'currentColor';
+      node.style.color = getComputedStyle(document.documentElement).getPropertyValue(getCatColor(ev.cat)) || 'currentColor';
+      wrap.appendChild(node);
+
+      const label = document.createElement('div');
+      label.className = 'label';
+      label.innerHTML = `<div class="year">${ev.year}</div><div><strong>${ev.title}</strong>${ev.subtitle?` · ${ev.subtitle}`:''}</div><div class="muted">${ev.cat} · slide ${ev.slide}</div>`;
+      wrap.appendChild(label);
+
+      wrap.addEventListener('click', () => showDetail(ev));
+      wrap.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); showDetail(ev);} });
+
+      axis.appendChild(wrap);
+    });
+  }
+
+  function getCatColor(cat){
+    const map = {
+      'Generaciones':'--accent-gen','Redes':'--accent-red','Sistemas':'--accent-sys','Web':'--accent-web','Móviles':'--accent-mob','Hardware':'--accent-hw','Software':'--accent-sw'
+    };
+    return map[cat] || '--fg';
+  }
+
+  function renderAxisWidth(){
+    const axis = $('#axis');
+    const width = yearToX(state.maxYear) + 60;
+    axis.style.width = Math.max(900, width) + 'px';
+  }
+
+  function render(){
+    renderAxisWidth();
+    renderTicks($('#axis'));
+    renderEvents($('#axis'));
+  }
+
+  function buildFilters(){
+    const fs = $('#filters'); fs.innerHTML = '';
+    CATS.forEach(c=>{
+      const label = document.createElement('label'); label.className='pill'; label.style.color=c.color;
+      label.innerHTML = `<input type="checkbox" checked value="${c.id}" aria-label="${c.id}"> <span>${c.id}</span>`;
+      label.querySelector('input').addEventListener('change', (e)=>{
+        if(e.target.checked) state.filters.add(c.id); else state.filters.delete(c.id); render();
+      });
+      fs.appendChild(label);
+    });
+  }
+
+  function showDetail(ev){
+    const detail = $('#detail');
+    detail.classList.add('show');
+    detail.innerHTML = `
+      <h3>${ev.year} — ${ev.title}</h3>
+      <div class="meta">Categoría: <strong>${ev.cat}</strong> · Fuente: slide ${ev.slide}</div>
+      <p>${ev.subtitle?ev.subtitle:''}</p>
+      <p class="muted">(Dato extraído de la presentación del Módulo I, sin contenido externo.)</p>
+    `;
+  }
+
+  function exportPNG(){
+    const axis = $('#axis');
+    const clone = axis.cloneNode(true);
+    const w = axis.getBoundingClientRect().width;
+    const h = axis.getBoundingClientRect().height;
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(clone)}</foreignObject></svg>`;
+    const blob = new Blob([svg], {type:'image/svg+xml;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--surface') || '#fff';
+      ctx.fillRect(0,0,w,h);
+      ctx.drawImage(img,0,0);
+      URL.revokeObjectURL(url);
+      const link = document.createElement('a');
+      link.download = 'linea_tiempo_modulo_I.png';
+      link.href = c.toDataURL('image/png');
+      link.click();
+    };
+    img.src = url;
+  }
+
+  $('#zoom').addEventListener('input', e=>{ state.pxPerYear = +e.target.value; render(); });
+  $('#q').addEventListener('input', e=>{ state.query = e.target.value.trim(); render(); });
+  $('#export').addEventListener('click', exportPNG);
+
+  buildFilters();
+  render();
+</script>
+</body>
+</html>
